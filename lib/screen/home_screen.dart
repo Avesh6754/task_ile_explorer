@@ -26,6 +26,18 @@ class HomeScreen extends StatelessWidget {
               )
             : null,
         actions: [
+          if (controller.selectedIds.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.drive_file_move),
+              tooltip: "Move selected",
+              onPressed: () async {
+                final ctrl = context.read<FileExploreController>();
+                final dest = await _showMoveDialog(context);
+                if (dest != null) {
+                  await ctrl.moveNodes(dest);
+                }
+              },
+            ),
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: () {
@@ -66,26 +78,40 @@ class HomeScreen extends StatelessWidget {
                     context.read<FileExploreController>().toggleSelection(node);
                   },
 
-                  trailing: PopupMenuButton(
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(
-                        value: "rename",
-                        child: Text("Rename"),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Checkbox(
+                        value: selected,
+                        onChanged: (_) {
+                          context
+                              .read<FileExploreController>()
+                              .toggleSelection(node);
+                        },
                       ),
-                      const PopupMenuItem(
-                        value: "delete",
-                        child: Text("Delete"),
+                      PopupMenuButton(
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: "rename",
+                            child: Text("Rename"),
+                          ),
+                          PopupMenuItem(
+                            value: "delete",
+                            child: Text("Delete"),
+                          ),
+                        ],
+                        onSelected: (value) {
+                          if (value == "rename") {
+                            showRenameDialog(context, node);
+                          }
+                          if (value == "delete") {
+                            context
+                                .read<FileExploreController>()
+                                .deleteNode(node);
+                          }
+                        },
                       ),
                     ],
-                    onSelected: (value) {
-                      if (value == "rename") {
-                        showRenameDialog(context, node);
-                      }
-
-                      if (value == "delete") {
-                        context.read<FileExploreController>().deleteNode(node);
-                      }
-                    },
                   ),
                 );
               },
@@ -159,5 +185,57 @@ class HomeScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<FileNode?> _showMoveDialog(BuildContext context) async {
+    final ctrl = context.read<FileExploreController>();
+    final folders = <FileNode>[];
+    void collect(FileNode n) {
+      if (n.isFolder) folders.add(n);
+      for (final c in n.children) {
+        collect(c);
+      }
+    }
+    collect(ctrl.root);
+    return showDialog<FileNode>(
+      context: context,
+      builder: (_) {
+        return AlertDialog(
+          title: const Text("Select Destination Folder"),
+          content: SizedBox(
+            width: 400,
+            height: 400,
+            child: ListView.builder(
+              itemCount: folders.length,
+              itemBuilder: (_, i) {
+                final f = folders[i];
+                return ListTile(
+                  leading: const Icon(Icons.folder, color: Colors.orange),
+                  title: Text(f.name),
+                  subtitle: Text(_pathFor(f)),
+                  onTap: () => Navigator.pop(context, f),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, null),
+              child: const Text("Cancel"),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  String _pathFor(FileNode node) {
+    final segments = <String>[];
+    FileNode? n = node;
+    while (n != null) {
+      segments.insert(0, n.name);
+      n = n.parent;
+    }
+    return segments.join(" / ");
   }
 }

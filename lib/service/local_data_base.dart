@@ -54,4 +54,45 @@ class DatabaseService {
       },
     );
   }
+  Future<List<Map<String, Object?>>> getAllRows() async {
+    final db = await database;
+    return db.query("files");
+  }
+
+  Future<int> countRows() async {
+    final db = await database;
+    final res = await db.rawQuery("SELECT COUNT(*) as c FROM files");
+    return (res.first["c"] as int?) ?? 0;
+  }
+
+  Future<void> updateNodeName(String id, String newName) async {
+    final db = await database;
+    await db.update(
+      "files",
+      {"name": newName},
+      where: "id = ?",
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> updateParent(String id, String? newParentId) async {
+    final db = await database;
+    await db.update(
+      "files",
+      {"parentId": newParentId},
+      where: "id = ?",
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> deleteNodeCascade(String id) async {
+    final db = await database;
+    final children =
+        await db.query("files", where: "parentId = ?", whereArgs: [id]);
+    for (final child in children) {
+      final childId = child["id"] as String;
+      await deleteNodeCascade(childId);
+    }
+    await db.delete("files", where: "id = ?", whereArgs: [id]);
+  }
 }
